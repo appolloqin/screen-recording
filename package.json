@@ -1,0 +1,138 @@
+{
+  "name": "screen-recording",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Cross-platform desktop screen recorder (Electron) — region capture, system audio & mic, pause/resume, history preview, MP4 export. 开源桌面录屏 / 区域录制 / 系统声麦克风 / 导出 MP4",
+  "keywords": [
+    "screen-recorder",
+    "screen-recording",
+    "electron",
+    "desktop-capturer",
+    "region-capture",
+    "ffmpeg",
+    "mp4",
+    "webm",
+    "cross-platform",
+    "录屏",
+    "区域录制"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/<your-org>/screen-recording.git"
+  },
+  "bugs": {
+    "url": "https://github.com/<your-org>/screen-recording/issues"
+  },
+  "homepage": "https://github.com/<your-org>/screen-recording#readme",
+  "author": "hckj",
+  "main": "out/main/index.js",
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "test": "node --experimental-sqlite node_modules/vitest/vitest.mjs run",
+    "typecheck": "tsc --noEmit",
+    "predist": "electron-vite build",
+    "dist": "electron-builder --publish never",
+    "dist:win": "electron-builder --win --publish never",
+    "dist:mac": "electron-builder --mac --publish never",
+    "dist:linux": "electron-builder --linux --publish never",
+    "dist:all": "electron-builder -mwl --publish never"
+  },
+  "dependencies": {
+    "ffmpeg-static": "^5.3.0"
+  },
+  "build": {
+    "appId": "com.hckj.screen-recording",
+    "productName": "录屏",
+    "copyright": "Copyright © hckj",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "out/**/*"
+    ],
+    "asarUnpack": [
+      "node_modules/ffmpeg-static/**"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "${productName}-${version}-win-${arch}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "${productName}-${version}-win-${arch}-setup.${ext}"
+    },
+    "mac": {
+      "category": "public.app-category.productivity",
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        }
+      ],
+      "hardenedRuntime": true,
+      "gatekeeperAssess": false
+    },
+    "dmg": {
+      "artifactName": "${productName}-${version}-mac-${arch}.${ext}"
+    },
+    "linux": {
+      "category": "Video",
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "deb",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "desktop": {
+        "Name": "录屏",
+        "Comment": "桌面录屏",
+        "Categories": "AudioVideo;Video;Recorder;"
+      },
+      "artifactName": "${productName}-${version}-linux-${arch}.${ext}"
+    }
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
+    "electron-vite": "^6.0.0",
+    "lucide-react": "^1.90.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  }
+}

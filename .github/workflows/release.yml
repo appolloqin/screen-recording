@@ -1,0 +1,248 @@
+# push main/master → bump v* + desktop Win/Mac/Linux → GitHub Release
+# PR / non-trunk: build artifacts only (no Release)
+name: Release
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  # 未配置证书时跳过自动签名探测，避免 CI 失败
+  CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+
+jobs:
+  prepare:
+    name: Version
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.ver.outputs.tag }}
+      desktop_ver: ${{ steps.ver.outputs.desktop_ver }}
+      do_release: ${{ steps.ver.outputs.do_release }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: ver
+        name: Resolve version
+        shell: bash
+        run: |
+          set -euo pipefail
+          on_trunk=false
+          if [[ "${GITHUB_REF}" == refs/heads/main || "${GITHUB_REF}" == refs/heads/master ]]; then
+            on_trunk=true
+          fi
+
+          if [[ "$on_trunk" == true ]] && \
+             [[ "${GITHUB_EVENT_NAME}" == push || "${GITHUB_EVENT_NAME}" == workflow_dispatch ]]; then
+            git fetch --tags --force
+            latest_norm="$(
+              {
+                git tag -l 'v[0-9]*'
+                git tag -l '[0-9]*.[0-9]*.[0-9]*'
+              } | sed 's/^v//' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n1 || true
+            )"
+            if [[ -z "${latest_norm}" ]]; then
+              next="v0.1.0"
+            else
+              IFS=. read -r maj min pat <<< "${latest_norm}"
+              maj="${maj:-0}"; min="${min:-0}"; pat="${pat:-0}"
+              pat=$((10#${pat} + 1))
+              next="v${maj}.${min}.${pat}"
+            fi
+            echo "tag=${next}" >> "$GITHUB_OUTPUT"
+            echo "desktop_ver=${next#v}" >> "$GITHUB_OUTPUT"
+            echo "do_release=true" >> "$GITHUB_OUTPUT"
+            echo "Release version: ${next} (prev_norm=${latest_norm:-none})"
+          else
+            echo "tag=" >> "$GITHUB_OUTPUT"
+            echo "desktop_ver=0.0.0-ci.${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
+            echo "do_release=false" >> "$GITHUB_OUTPUT"
+            echo "Non-release build: desktop_ver=0.0.0-ci.${GITHUB_RUN_NUMBER}"
+          fi
+
+  ci:
+    name: Test & typecheck
+    needs: [prepare]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run typecheck
+
+  desktop-win:
+    name: Desktop (Windows)
+    needs: [prepare, ci]
+    runs-on: windows-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - name: Set package version
+        shell: bash
+        run: |
+          node -e "const fs=require('fs');const p='package.json';const j=JSON.parse(fs.readFileSync(p,'utf8'));j.version=process.env.V;fs.writeFileSync(p,JSON.stringify(j,null,2)+'\n')"
+        env:
+          V: ${{ needs.prepare.outputs.desktop_ver }}
+      - run: npm ci
+      - run: npm run dist:win
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-win
+          path: |
+            release/*.exe
+            release/*Setup*.exe
+          if-no-files-found: error
+
+  desktop-mac:
+    name: Desktop (macOS)
+    needs: [prepare, ci]
+    runs-on: macos-latest
+    timeout-minutes: 180
+    env:
+      NPM_CONFIG_SCRIPT_SHELL: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - name: Set package version
+        shell: bash
+        run: |
+          node -e "const fs=require('fs');const p='package.json';const j=JSON.parse(fs.readFileSync(p,'utf8'));j.version=process.env.V;fs.writeFileSync(p,JSON.stringify(j,null,2)+'\n')"
+        env:
+          V: ${{ needs.prepare.outputs.desktop_ver }}
+      - run: npm ci
+      - run: npm run dist:mac
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-mac
+          path: |
+            release/*.dmg
+            release/*.zip
+          if-no-files-found: error
+
+  desktop-linux:
+    name: Desktop (Linux)
+    needs: [prepare, ci]
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      NPM_CONFIG_SCRIPT_SHELL: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - name: Set package version
+        shell: bash
+        run: |
+          node -e "const fs=require('fs');const p='package.json';const j=JSON.parse(fs.readFileSync(p,'utf8'));j.version=process.env.V;fs.writeFileSync(p,JSON.stringify(j,null,2)+'\n')"
+        env:
+          V: ${{ needs.prepare.outputs.desktop_ver }}
+      - run: npm ci
+      - name: Install Linux build deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential python3 \
+            rpm fuse libfuse2 || true
+      - run: npm run dist:linux
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-linux
+          path: |
+            release/*.AppImage
+            release/*.deb
+          if-no-files-found: error
+
+  release:
+    name: GitHub Release
+    needs: [prepare, ci, desktop-win, desktop-mac, desktop-linux]
+    if: >-
+      always() &&
+      needs.prepare.outputs.do_release == 'true' &&
+      needs.ci.result == 'success' &&
+      needs.desktop-win.result == 'success' &&
+      needs.desktop-mac.result == 'success' &&
+      needs.desktop-linux.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          pattern: 'desktop-*'
+          merge-multiple: true
+
+      - name: List assets
+        run: |
+          set -euo pipefail
+          find release-assets -type f -print
+          test -n "$(find release-assets -name '*.exe' | head -n1)"
+          test -n "$(find release-assets -name '*.dmg' | head -n1)"
+          test -n "$(find release-assets -name '*.AppImage' | head -n1)"
+
+      - name: Build release body
+        run: |
+          set -euo pipefail
+          TAG='${{ needs.prepare.outputs.tag }}'
+          {
+            echo "## 桌面安装包 / Desktop"
+            echo ""
+            echo "附件：Windows \`.exe\` · macOS \`.dmg\` / \`.zip\` · Linux \`.AppImage\` / \`.deb\`。"
+            echo ""
+            echo "### 安装说明"
+            echo ""
+            echo "- **Windows**：运行安装包，按向导完成安装。"
+            echo "- **macOS**：打开 \`.dmg\`，将应用拖到「应用程序」。未签名时若被拦截：右键 → 打开。"
+            echo "- **Linux**：\`chmod +x *.AppImage\` 后运行；或安装 \`.deb\`。"
+            echo ""
+            echo "### 功能概要"
+            echo ""
+            echo "- 自定义区域 / 全屏录制、暂停继续、倒计时"
+            echo "- 系统声音与麦克风、历史预览、导出 MP4（H.264）"
+            echo "- 区域预设、保存目录与全局快捷键"
+            echo ""
+            echo "详见仓库 README：https://github.com/${{ github.repository }}#readme"
+          } > release-body.md
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.prepare.outputs.tag }}
+          name: ${{ needs.prepare.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          body_path: release-body.md
+          generate_release_notes: true
+          prerelease: false
+          fail_on_unmatched_files: true
+          files: release-assets/**
