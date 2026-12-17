@@ -100,6 +100,10 @@
     },
     "linux": {
       "category": "Video",
+      "maintainer": "hckj <hckj@users.noreply.github.com>",
+      "vendor": "hckj",
+      "synopsis": "Cross-platform desktop screen recorder",
+      "description": "Region capture, system audio & microphone, pause/resume, history preview, MP4 export.",
       "target": [
         {
           "target": "AppImage",
