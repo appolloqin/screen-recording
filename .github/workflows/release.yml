@@ -124,8 +124,9 @@ jobs:
   desktop-mac:
     name: Desktop (macOS)
     needs: [prepare, ci]
+    # macos-latest 为 Apple Silicon；只打本机 arch 的 dmg，避免 x64+arm64+zip 过久被取消
     runs-on: macos-latest
-    timeout-minutes: 180
+    timeout-minutes: 90
     env:
       NPM_CONFIG_SCRIPT_SHELL: bash
     steps:
@@ -147,13 +148,14 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: Verify build output
-        run: test -f out/main/index.js
+        run: |
+          set -euo pipefail
+          test -f out/main/index.js
+          ls -la release/*.dmg
       - uses: actions/upload-artifact@v4
         with:
           name: desktop-mac
-          path: |
-            release/*.dmg
-            release/*.zip
+          path: release/*.dmg
           if-no-files-found: error
 
   desktop-linux:
@@ -232,12 +234,12 @@ jobs:
           {
             echo "## 桌面安装包 / Desktop"
             echo ""
-            echo "附件：Windows \`.exe\` · macOS \`.dmg\` / \`.zip\` · Linux \`.AppImage\` / \`.deb\`。"
+            echo "附件：Windows \`.exe\` · macOS \`.dmg\`（Apple Silicon）· Linux \`.AppImage\` / \`.deb\`。"
             echo ""
             echo "### 安装说明"
             echo ""
             echo "- **Windows**：运行安装包，按向导完成安装。"
-            echo "- **macOS**：打开 \`.dmg\`，将应用拖到「应用程序」。未签名时若被拦截：右键 → 打开。"
+            echo "- **macOS**：打开 \`.dmg\`，将应用拖到「应用程序」。CI 产物为 **arm64**（Apple Silicon）。未签名时若被拦截：右键 → 打开。"
             echo "- **Linux**：\`chmod +x *.AppImage\` 后运行；或安装 \`.deb\`。"
             echo ""
             echo "### 功能概要"

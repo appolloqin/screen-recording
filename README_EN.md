@@ -112,7 +112,7 @@ npm install
 | `npm run build` | Compile to `out/` |
 | `npm run dist` | Package for **current** OS → `release/` |
 | `npm run dist:win` | Windows NSIS (x64) |
-| `npm run dist:mac` | macOS DMG + ZIP (x64 / arm64) |
+| `npm run dist:mac` | macOS DMG (CI builds Apple Silicon / arm64) |
 | `npm run dist:linux` | Linux AppImage + deb (x64) |
 | `npm run dist:all` | Try Win + Mac + Linux (needs host tooling) |
 

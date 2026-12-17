@@ -112,7 +112,7 @@ npm install
 | `npm run build` | 编译到 `out/` |
 | `npm run dist` | 按**当前系统**打包 → `release/` |
 | `npm run dist:win` | Windows NSIS（x64） |
-| `npm run dist:mac` | macOS DMG + ZIP（x64 / arm64） |
+| `npm run dist:mac` | macOS DMG（CI 为 Apple Silicon / arm64） |
 | `npm run dist:linux` | Linux AppImage + deb（x64） |
 | `npm run dist:all` | 尝试三端一起打（需本机工具链） |
 
