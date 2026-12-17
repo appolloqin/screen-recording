@@ -111,9 +111,11 @@
         }
       ],
       "desktop": {
-        "Name": "录屏",
-        "Comment": "桌面录屏",
-        "Categories": "AudioVideo;Video;Recorder;"
+        "entry": {
+          "Name": "录屏",
+          "Comment": "桌面录屏",
+          "Categories": "AudioVideo;Video;Recorder;"
+        }
       },
       "artifactName": "${productName}-${version}-linux-${arch}.${ext}"
     }
