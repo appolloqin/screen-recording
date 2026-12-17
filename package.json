@@ -31,11 +31,15 @@
     "build": "electron-vite build",
     "test": "node --experimental-sqlite node_modules/vitest/vitest.mjs run",
     "typecheck": "tsc --noEmit",
-    "predist": "electron-vite build",
+    "predist": "npm run build",
     "dist": "electron-builder --publish never",
+    "predist:win": "npm run build",
     "dist:win": "electron-builder --win --publish never",
+    "predist:mac": "npm run build",
     "dist:mac": "electron-builder --mac --publish never",
+    "predist:linux": "npm run build",
     "dist:linux": "electron-builder --linux --publish never",
+    "predist:all": "npm run build",
     "dist:all": "electron-builder -mwl --publish never"
   },
   "dependencies": {

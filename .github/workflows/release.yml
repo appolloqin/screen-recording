@@ -103,15 +103,22 @@ jobs:
         env:
           V: ${{ needs.prepare.outputs.desktop_ver }}
       - run: npm ci
-      - run: npm run dist:win
+      - name: Build & package (Windows)
+        run: npm run dist:win
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Verify build output
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f out/main/index.js
+          ls -la release || true
       - uses: actions/upload-artifact@v4
         with:
           name: desktop-win
           path: |
             release/*.exe
-            release/*Setup*.exe
+            release/*-setup.exe
           if-no-files-found: error
 
   desktop-mac:
@@ -135,9 +142,12 @@ jobs:
         env:
           V: ${{ needs.prepare.outputs.desktop_ver }}
       - run: npm ci
-      - run: npm run dist:mac
+      - name: Build & package (macOS)
+        run: npm run dist:mac
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Verify build output
+        run: test -f out/main/index.js
       - uses: actions/upload-artifact@v4
         with:
           name: desktop-mac
@@ -173,9 +183,12 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             build-essential python3 \
             rpm fuse libfuse2 || true
-      - run: npm run dist:linux
+      - name: Build & package (Linux)
+        run: npm run dist:linux
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Verify build output
+        run: test -f out/main/index.js
       - uses: actions/upload-artifact@v4
         with:
           name: desktop-linux
